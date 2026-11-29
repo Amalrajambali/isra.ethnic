@@ -20,7 +20,7 @@ export function Hero() {
         }
     };
     return (
-        <section className="relative min-h-[calc(100vh-5rem)] w-full flex items-center overflow-hidden bg-[#f6eee3]">
+        <section className="relative sm:min-h-[calc(100vh-5rem)] w-full flex items-center overflow-hidden bg-[#f6eee3]">
             <Image
                 src="/hero-product-mobile.png"
                 alt="Hero background for Isra Ethnic mobile"
@@ -40,7 +40,7 @@ export function Hero() {
 
             <div className="absolute inset-0 bg-gradient-to-r from-[#f8f1e6] via-[#f8f1e6]/70 to-transparent" />
 
-            <div className="container mx-auto px-4 sm:px-6 grid grid-cols-1 lg:grid-cols-2 gap-6 sm:gap-12 items-center relative z-10 py-10 sm:py-14 xl:py-16">
+            <div className="container mx-auto px-4 sm:px-6 grid grid-cols-1 lg:grid-cols-2 gap-6 sm:gap-12 items-center relative z-10 py-8 sm:py-14 xl:py-16">
                 <div className="space-y-8 lg:space-y-6 2xl:space-y-8 animate-fade-in">
                     <div className="space-y-4">
                         <div className="flex items-center gap-6">
