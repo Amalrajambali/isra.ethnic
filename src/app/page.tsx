@@ -7,6 +7,8 @@ import { PatternAnalysis } from "@/components/PatternAnalysis";
 import { InstagramPhotos, InstagramReels } from "@/components/InstagramFeed";
 import { BoutiqueLocator } from "@/components/BoutiqueLocator";
 import { ContactButtons } from "@/components/ContactButtons";
+import { Snowfall } from "@/components/Snowfall";
+import { FestiveOffer } from "@/components/FestiveOffer";
 import Link from "next/link";
 import { Instagram, Facebook, Youtube } from "lucide-react";
 
@@ -17,10 +19,12 @@ export default function Home() {
     <main className="min-h-screen bg-background text-foreground pt-20">
       <PageLoader />
       <SiteNav />
+      <Snowfall />
 
       <Hero />
 
       <div className="container mx-auto px-4 sm:px-6">
+        <FestiveOffer />
         <InstagramPhotos id="collection" />
 
         <section id="catalog" className="py-12 sm:py-24 space-y-8 sm:space-y-16">

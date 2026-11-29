@@ -40,8 +40,8 @@ export function Hero() {
 
             <div className="absolute inset-0 bg-gradient-to-r from-[#f8f1e6] via-[#f8f1e6]/70 to-transparent" />
 
-            <div className="container mx-auto px-4 sm:px-6 grid grid-cols-1 lg:grid-cols-2 gap-6 sm:gap-12 items-center relative z-10 py-10 sm:py-0">
-                <div className="space-y-8 animate-fade-in">
+            <div className="container mx-auto px-4 sm:px-6 grid grid-cols-1 lg:grid-cols-2 gap-6 sm:gap-12 items-center relative z-10 py-10 sm:py-14 xl:py-16">
+                <div className="space-y-8 lg:space-y-6 2xl:space-y-8 animate-fade-in">
                     <div className="space-y-4">
                         <div className="flex items-center gap-6">
                             <div className="inline-flex items-center gap-3 rounded-full border border-primary/20 bg-white/80 px-4 py-2 shadow-sm backdrop-blur-sm">
@@ -53,7 +53,7 @@ export function Hero() {
                                 <span className="hidden sm:inline">Since 2026 • Tirur</span>
                             </span>
                         </div>
-                        <h1 className="font-headline text-3xl sm:text-5xl md:text-7xl leading-tight text-foreground">
+                        <h1 className="font-headline text-3xl sm:text-5xl md:text-6xl 2xl:text-7xl leading-tight text-foreground">
                             Timeless <span className="italic font-light">Grace</span> & <br /> Modern{" "}
                             <span className="text-primary italic">Elegance</span>
                         </h1>
@@ -64,7 +64,7 @@ export function Hero() {
                             ISRA Churidars • Sarees  • Ethnic Wear
                         </p>
                     </div>
-                    <div className="flex flex-col sm:flex-row gap-4 pt-4">
+                    <div className="flex flex-col sm:flex-row gap-4 pt-4 lg:pt-2 2xl:pt-4">
                         <Button
                             size="lg"
                             onClick={handleViewCollection}
@@ -83,28 +83,28 @@ export function Hero() {
                     </div>
 
                     {/* Premium Features Dashboard */}
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4 pt-6 sm:pt-8 mt-6 sm:mt-8 border-t border-foreground/10">
+                    <div className="grid grid-cols-3 gap-2 sm:gap-4 pt-5 sm:pt-6 2xl:pt-8 mt-4 sm:mt-6 2xl:mt-8 border-t border-foreground/10">
                         <div className="flex flex-col sm:flex-col items-center sm:items-start text-center sm:text-left">
-                            <div className="rounded-full bg-primary/10 p-3 mb-2">
-                                <Star className="w-5 h-5 text-primary" />
+                            <div className="rounded-full bg-primary/10 p-2 sm:p-3 mb-1.5 sm:mb-2">
+                                <Star className="w-4 h-4 sm:w-5 sm:h-5 text-primary" />
                             </div>
-                            <h4 className="text-xs font-bold uppercase tracking-[0.15em] text-foreground">
+                            <h4 className="text-[10px] sm:text-xs font-bold uppercase leading-tight tracking-[0.08em] sm:tracking-[0.15em] text-foreground">
                                 Premium Quality
                             </h4>
                         </div>
                         <div className="flex flex-col sm:flex-col items-center sm:items-start text-center sm:text-left">
-                            <div className="rounded-full bg-primary/10 p-3 mb-2">
-                                <Heart className="w-5 h-5 text-primary" />
+                            <div className="rounded-full bg-primary/10 p-2 sm:p-3 mb-1.5 sm:mb-2">
+                                <Heart className="w-4 h-4 sm:w-5 sm:h-5 text-primary" />
                             </div>
-                            <h4 className="text-xs font-bold uppercase tracking-[0.15em] text-foreground">
+                            <h4 className="text-[10px] sm:text-xs font-bold uppercase leading-tight tracking-[0.08em] sm:tracking-[0.15em] text-foreground">
                                 Timeless Elegance
                             </h4>
                         </div>
                         <div className="flex flex-col sm:flex-col items-center sm:items-start text-center sm:text-left">
-                            <div className="rounded-full bg-primary/10 p-3 mb-2">
-                                <User className="w-5 h-5 text-primary" />
+                            <div className="rounded-full bg-primary/10 p-2 sm:p-3 mb-1.5 sm:mb-2">
+                                <User className="w-4 h-4 sm:w-5 sm:h-5 text-primary" />
                             </div>
-                            <h4 className="text-xs font-bold uppercase tracking-[0.15em] text-foreground">
+                            <h4 className="text-[10px] sm:text-xs font-bold uppercase leading-tight tracking-[0.08em] sm:tracking-[0.15em] text-foreground">
                                 Made for You
                             </h4>
                         </div>
