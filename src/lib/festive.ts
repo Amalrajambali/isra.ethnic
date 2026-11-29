@@ -6,8 +6,9 @@ export const FESTIVE_OFFER = {
   end: "2027-01-31",
   // Shop for more than this amount to receive the voucher.
   earnAbove: 799,
-  // What the voucher is worth.
+  // What the voucher is worth, and the minimum bill it can be used on.
   voucherValue: 100,
+  redeemAbove: 1099,
 };
 
 const IST_OFFSET_MS = 5.5 * 60 * 60 * 1000;

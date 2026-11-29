@@ -50,7 +50,10 @@ export function FestiveOffer() {
             Shop above <Rupees amount={OFFER.earnAbove} className="font-bold text-[#6b1426]" /> & get a{" "}
             <Rupees amount={OFFER.voucherValue} className="font-bold text-[#6b1426]" /> voucher
           </p>
-          <p className="text-[10px] uppercase tracking-[0.18em] text-muted-foreground sm:text-[11px]">Till 31 Jan • T&C apply</p>
+          <p className="text-[11px] leading-snug text-muted-foreground sm:text-xs">
+            Voucher valid on purchases of <Rupees amount={OFFER.redeemAbove} className="font-semibold text-foreground" /> or above
+            <span className="whitespace-nowrap"> • Till 31 Jan • T&C apply</span>
+          </p>
         </div>
       </div>
     </div>
