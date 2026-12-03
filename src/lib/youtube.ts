@@ -15,6 +15,7 @@ const ATTEMPTS_KEY = "isra:youtube:attempts";
 const LOG_KEY = "isra:youtube:log";
 const LAST_RUN_KEY = "isra:youtube:last-run";
 const LOCK_PREFIX = "isra:youtube:lock:";
+const GLOBAL_SYNC_LOCK = "isra:youtube:sync-lock";
 
 const SCOPES = [
   "https://www.googleapis.com/auth/youtube.upload",
@@ -231,6 +232,19 @@ async function youTubeError(response: Response) {
 export async function syncReelsToYouTube({ siteUrl, maxUploads = 1 }: { siteUrl: string; maxUploads?: number }) {
   const result: SyncResult = { at: new Date().toISOString(), uploaded: [], failed: [], skipped: [] };
 
+  // Bound each invocation to one upload and reject invalid caller overrides. The daily cron and
+  // manual admin action share this lock so concurrent requests cannot trigger burst uploads.
+  if (!Number.isInteger(maxUploads) || maxUploads < 1 || maxUploads > 1) {
+    throw new Error("YouTube sync is limited to one Short per run.");
+  }
+  const syncLocked = await redis<string | null>(["SET", GLOBAL_SYNC_LOCK, "1", "NX", "EX", "600"]);
+  if (!syncLocked) {
+    result.message = "A YouTube sync is already running. Try again later.";
+    return result;
+  }
+
+  try {
+
   const instagramToken = process.env.INSTAGRAM_ACCESS_TOKEN?.trim();
   if (!instagramToken) throw new Error("INSTAGRAM_ACCESS_TOKEN is not set");
   requireClient();
@@ -304,4 +318,7 @@ export async function syncReelsToYouTube({ siteUrl, maxUploads = 1 }: { siteUrl:
   }
   await redis(["SET", LAST_RUN_KEY, JSON.stringify(result)]);
   return result;
+  } finally {
+    await redis(["DEL", GLOBAL_SYNC_LOCK]);
+  }
 }
