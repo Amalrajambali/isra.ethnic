@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Check, Eye, EyeOff, IndianRupee, Loader2, Sparkles, X } from "lucide-react";
+import { Check, Download, Eye, EyeOff, IndianRupee, Loader2, Sparkles, X } from "lucide-react";
 import { YouTubeShortsPanel } from "@/components/YouTubeShortsPanel";
 
 type Filter = "all" | "missing" | "hidden";
@@ -54,6 +54,35 @@ export default function AdminPricesPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [filter, setFilter] = useState<Filter>("all");
+  const [exporting, setExporting] = useState(false);
+
+  async function exportCatalog() {
+    setExporting(true);
+    setError("");
+    try {
+      const response = await fetch("/api/admin/catalog", { headers: { "x-admin-password": password }, cache: "no-store" });
+      const body = await response.json();
+      if (!response.ok) throw new Error(body.error || "Could not prepare catalog");
+
+      const popup = window.open("", "_blank");
+      if (!popup) throw new Error("Allow pop-ups to open the printable catalog.");
+      const entries = [
+        ...body.instagram.map((post: { name: string; price: string | null; imageUrl: string; permalink: string }) => ({ ...post, collection: "Latest Collection", orderUrl: `https://wa.me/918113081120?text=${encodeURIComponent(["Interested in this design!", "", post.name, post.price ? `Price: Rs. ${post.price}` : "Please share the price.", `Link: ${post.permalink}`, "Can you confirm available sizes?"].join("\n"))}` })),
+        ...body.signature.map((item: { name: string; price?: string | number | null; imageUrl: string; permalink?: string }) => ({ ...item, collection: "Signature Series", orderUrl: `https://wa.me/918113081120?text=${encodeURIComponent(["Interested in this design!", "", item.name, item.price ? `Price: Rs. ${item.price}` : "Please share the price.", `Link: ${item.permalink || `${window.location.origin}/#catalog`}`, "Can you confirm available sizes?"].join("\n"))}` })),
+      ];
+      const cards = entries.map((item: { name: string; price?: string | number | null; imageUrl: string; collection: string; orderUrl: string }) => `<article><img src="${escapeHtml(item.imageUrl)}"><div class="detail"><small>${escapeHtml(item.collection)}</small><h2>${escapeHtml(item.name)}</h2><p>${item.price ? `₹${escapeHtml(String(item.price))}` : "Price on request"}</p><a href="${escapeHtml(item.orderUrl)}">Order this dress on WhatsApp →</a></div></article>`).join("");
+      popup.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>ISRA Ethnic | Collections</title><style>@page{size:A4;margin:14mm}*{box-sizing:border-box}body{font:14px Arial,sans-serif;color:#32131c;margin:0}header{display:flex;justify-content:space-between;align-items:center;border-bottom:2px solid #7b263d;padding:0 0 12px;margin-bottom:18px}h1{font:26px Georgia,serif;margin:0}header button{background:#7b263d;color:white;border:0;border-radius:20px;padding:10px 16px;font-weight:bold;cursor:pointer}.grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}article{border:1px solid #eadde0;border-radius:10px;overflow:hidden;break-inside:avoid;display:flex;flex-direction:column}article img{width:100%;height:240px;object-fit:cover;background:#f4eef0}.detail{padding:10px 12px 12px}small{color:#80515e;text-transform:uppercase;letter-spacing:.08em}h2{font:18px Georgia,serif;margin:6px 0}p{font-weight:bold;margin:0 0 10px}a{color:#7b263d;font-weight:bold;text-decoration:underline;overflow-wrap:anywhere} @media print{header button{display:none}.grid{gap:10px}article img{height:220px}}</style></head><body><header><div><h1>ISRA Ethnic</h1><p>Latest Instagram & Signature Collections</p></div><button onclick="window.print()">Download as PDF</button></header><main class="grid">${cards}</main><script>window.addEventListener('load',()=>setTimeout(()=>window.print(),500))</script></body></html>`);
+      popup.document.close();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not prepare catalog");
+    } finally {
+      setExporting(false);
+    }
+  }
+
+  function escapeHtml(value: string) {
+    return value.replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]!);
+  }
 
   async function load(pass: string) {
     setLoading(true);
@@ -177,6 +206,11 @@ export default function AdminPricesPage() {
               Changes appear on the website within a minute.
             </p>
           </div>
+          <div className="flex items-center gap-3">
+          <button type="button" onClick={exportCatalog} disabled={exporting} className="inline-flex items-center gap-2 rounded-full bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground disabled:opacity-50">
+            {exporting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
+            {exporting ? "Preparing…" : "Download catalog PDF"}
+          </button>
           <button
             type="button"
             onClick={() => {
@@ -188,7 +222,9 @@ export default function AdminPricesPage() {
           >
             Log out
           </button>
+          </div>
         </div>
+        {error && <p className="text-sm text-red-600">{error}</p>}
 
         <YouTubeShortsPanel password={password} />
 
