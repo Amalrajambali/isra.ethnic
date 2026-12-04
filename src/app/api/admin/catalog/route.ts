@@ -2,8 +2,7 @@ import { NextResponse } from "next/server";
 import { getInstagramFeed } from "@/lib/instagram";
 import { getProductInfo, isAdminRequest } from "@/lib/product-info";
 import { fillMissingNames } from "@/lib/ai-names";
-import { parseGoogleSheet } from "@/lib/catalog";
-import { PlaceHolderImages } from "@/app/lib/placeholder-images";
+import { loadCatalogItems } from "@/lib/catalog";
 
 export const dynamic = "force-dynamic";
 
@@ -27,14 +26,7 @@ export async function GET(request: Request) {
       permalink: photo.permalink || "https://www.instagram.com/isra.ethnic/",
     }));
 
-    let signature = PlaceHolderImages.filter((item) => item.id.startsWith("catalog-"));
-    const sheetId = process.env.GOOGLE_SHEET_ID || process.env.NEXT_PUBLIC_GOOGLE_SHEET_ID;
-    const sheetGid = process.env.GOOGLE_SHEET_GID || process.env.NEXT_PUBLIC_GOOGLE_SHEET_GID || "0";
-    if (sheetId) {
-      const response = await fetch(`https://docs.google.com/spreadsheets/d/${sheetId}/export?format=csv&gid=${sheetGid}`, { cache: "no-store" });
-      if (!response.ok) throw new Error("Could not load the Signature Series sheet");
-      signature = parseGoogleSheet(await response.text());
-    }
+    const signature = await loadCatalogItems();
 
     return NextResponse.json({
       instagram,
@@ -42,6 +34,7 @@ export async function GET(request: Request) {
         name: item.description || "ISRA Ethnic Design",
         price: item.price || null,
         imageUrl: item.imageUrl || "",
+        permalink: item.permalink || new URL("/#catalog", request.url).toString(),
       })),
     }, { headers: { "Cache-Control": "no-store" } });
   } catch (err) {

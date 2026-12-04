@@ -61,6 +61,25 @@ export function normalizeDriveImageUrl(url: string) {
     : trimmedUrl;
 }
 
+export async function loadCatalogItems() {
+  const sheetId = process.env.GOOGLE_SHEET_ID || process.env.NEXT_PUBLIC_GOOGLE_SHEET_ID;
+  const sheetGid = process.env.GOOGLE_SHEET_GID || process.env.NEXT_PUBLIC_GOOGLE_SHEET_GID || "0";
+  const fallback = () => PlaceHolderImages.filter((item) => item.id.startsWith("catalog-"));
+  if (!sheetId) return fallback();
+
+  try {
+    const response = await fetch(
+      `https://docs.google.com/spreadsheets/d/${sheetId}/export?format=csv&gid=${sheetGid}`,
+      { cache: "no-store" }
+    );
+    if (!response.ok) throw new Error(`Google Sheets returned ${response.status}`);
+    return parseGoogleSheet(await response.text());
+  } catch (error) {
+    console.error("Signature Series sheet error; using catalog fallback:", error);
+    return fallback();
+  }
+}
+
 export async function getCatalogItems() {
   const response = await fetch("/api/catalog", { cache: "no-store" });
   if (!response.ok) throw new Error("Catalog could not be loaded");
