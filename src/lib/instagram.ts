@@ -5,7 +5,7 @@ const GRAPH_VERSION = process.env.INSTAGRAM_GRAPH_VERSION?.trim() || "v23.0";
 const GRAPH_API_URL = `${GRAPH_URL}/${GRAPH_VERSION}`;
 const MEDIA_FIELDS =
   "id,caption,media_type,media_url,thumbnail_url,permalink,timestamp,children{media_type,media_url,thumbnail_url}";
-const MAX_ITEMS = 60;
+const MAX_ITEMS = 200;
 const CACHE_TTL_MS = 10 * 60 * 1000;
 
 type InstagramChild = {
@@ -70,17 +70,23 @@ async function fetchInstagramFeed(token: string): Promise<InstagramFeedData> {
   let nextUrl: string | undefined =
     `${GRAPH_API_URL}/me/media?fields=${MEDIA_FIELDS}&limit=25&access_token=${token}`;
 
-  while (nextUrl && items.length < MAX_ITEMS) {
-    const response: Response = await fetch(nextUrl, { cache: "no-store" });
-    if (!response.ok) {
-      const body = await response.json().catch(() => null);
-      throw new Error(body?.error?.message || `Instagram request failed: ${response.status}`);
+    while (nextUrl && items.length < MAX_ITEMS) {
+      const response: Response = await fetch(nextUrl, {
+        cache: "no-store",
+      });
+    
+      if (!response.ok) {
+        const body = await response.json().catch(() => null);
+        throw new Error(
+          body?.error?.message ||
+            `Instagram request failed: ${response.status}`
+        );
+      }
+    
+      const page = (await response.json()) as InstagramMediaPage;
+      items.push(...page.data.slice(0, MAX_ITEMS - items.length));
+      nextUrl = page.paging?.next;
     }
-
-    const page = (await response.json()) as InstagramMediaPage;
-    items.push(...page.data);
-    nextUrl = page.paging?.next;
-  }
 
   const reels: ImagePlaceholder[] = [];
   const photos: ImagePlaceholder[] = [];
