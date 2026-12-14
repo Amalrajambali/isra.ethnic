@@ -1,7 +1,7 @@
 import { NextResponse, after } from "next/server";
 import { PlaceHolderImages } from "@/app/lib/placeholder-images";
 import { getInstagramFeed } from "@/lib/instagram";
-import { getProductInfoSafe } from "@/lib/product-info";
+import { getProductInfoSafe, pinnedFirst } from "@/lib/product-info";
 import { fillMissingNames } from "@/lib/ai-names";
 
 export const dynamic = "force-dynamic";
@@ -26,7 +26,7 @@ export async function GET() {
   if (!token) return fallback("INSTAGRAM_ACCESS_TOKEN is not set");
 
   try {
-    const [feed, { prices, names, hidden }] = await Promise.all([
+    const [feed, { prices, names, hidden, pinned }] = await Promise.all([
       getInstagramFeed(token),
       getProductInfoSafe(),
     ]);
@@ -34,7 +34,8 @@ export async function GET() {
     if (!reels.length && !feed.photos.length) return fallback("Instagram returned no posts");
 
     // Posts hidden in /admin (greetings, announcements) are left out and never sent to the AI.
-    const photos = feed.photos.filter((photo) => !hidden.has(photo.id));
+    // Posts pinned in /admin go to the top of Latest Collection.
+    const photos = pinnedFirst(feed.photos.filter((photo) => !hidden.has(photo.id)), pinned);
 
     // Name new posts now, but never hold the page longer than AI_WAIT_MS; slower ones finish after the response.
     const naming = fillMissingNames(photos, names, AI_NAMES_PER_REQUEST);

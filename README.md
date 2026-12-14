@@ -31,6 +31,7 @@ New Instagram reels are uploaded to the ISRA YouTube channel as Shorts. Everythi
 - `YOUTUBE_CLIENT_ID`, `YOUTUBE_CLIENT_SECRET` from step 4
 - `CRON_SECRET` any long random string
 - `SITE_URL` your public address, e.g. `https://israethnic.com` (keeps the redirect URI stable)
+- `AUDD_API_TOKEN` from https://dashboard.audd.io/ (music copyright check; **required**, nothing uploads without it)
 
 **3. Connect**: open /admin → **Connect YouTube** → sign in and pick the ISRA channel. Only reels posted after this moment are uploaded.
 
@@ -39,3 +40,5 @@ New Instagram reels are uploaded to the ISRA YouTube channel as Shorts. Everythi
 **Public videos**: until Google audits the API project, YouTube keeps uploads **private**. Apply (free) at https://support.google.com/youtube/contact/yt_api_form. Until approved, make Shorts public by hand in YouTube Studio.
 
 Notes: about 6 uploads a day fit in the free YouTube API allowance. Reels that use copyrighted Instagram music can't be downloaded through the API and are skipped.
+
+**Copyright check**: before each upload the whole reel is checked by AudD audio fingerprinting. If any known song is heard (including music added from the Instagram music library, whose licence does not cover YouTube), the reel is not posted and is listed in /admin under "Not posted". If the check itself fails, the reel is not posted and is retried on the next run. Billing is 1 AudD request per 12 seconds of video (first 300 free, then about $2 per 1000).

@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { getInstagramFeed } from "@/lib/instagram";
-import { getProductInfo, isAdminRequest } from "@/lib/product-info";
+import { getProductInfo, isAdminRequest, pinnedFirst } from "@/lib/product-info";
 import { fillMissingNames } from "@/lib/ai-names";
 import { loadCatalogItems } from "@/lib/catalog";
 
@@ -17,7 +17,7 @@ export async function GET(request: Request) {
 
   try {
     const [feed, info] = await Promise.all([getInstagramFeed(token), getProductInfo()]);
-    const photos = feed.photos.filter((photo) => !info.hidden.has(photo.id));
+    const photos = pinnedFirst(feed.photos.filter((photo) => !info.hidden.has(photo.id)), info.pinned);
     const generated: Record<string, string> = await fillMissingNames(photos, info.names, 8).catch((): Record<string, string> => ({}));
     const instagram = photos.map((photo) => ({
       name: info.names[photo.id] || generated[photo.id] || "ISRA Ethnic Design",

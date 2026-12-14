@@ -1,10 +1,10 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Check, Download, Eye, EyeOff, IndianRupee, Loader2, Sparkles, X } from "lucide-react";
+import { Check, Download, Eye, EyeOff, IndianRupee, Loader2, Pin, PinOff, Sparkles, X } from "lucide-react";
 import { YouTubeShortsPanel } from "@/components/YouTubeShortsPanel";
 
-type Filter = "all" | "missing" | "hidden";
+type Filter = "all" | "pinned" | "missing" | "hidden";
 
 type Post = {
   id: string;
@@ -14,6 +14,7 @@ type Post = {
   permalink?: string;
   price: string | null;
   hidden: boolean;
+  pinned: boolean;
 };
 
 type RowState = {
@@ -130,8 +131,8 @@ export default function AdminPricesPage() {
   }
 
   // Sends only the fields given, e.g. { price: "" } from Clear leaves the name alone.
-  async function save(post: Post, fields: { name?: string; price?: string; hidden?: boolean }) {
-    const { hidden: _hidden, ...rowFields } = fields;
+  async function save(post: Post, fields: { name?: string; price?: string; hidden?: boolean; pinned?: boolean }) {
+    const { hidden: _hidden, pinned: _pinned, ...rowFields } = fields;
     updateRow(post.id, { ...rowFields, status: "saving" });
 
     try {
@@ -147,9 +148,18 @@ export default function AdminPricesPage() {
       if ("price" in body) saved.price = body.price;
       if ("name" in body) saved.name = body.name || "";
       if ("hidden" in body) saved.hidden = body.hidden;
+      if ("pinned" in body) saved.pinned = body.pinned;
 
       const updated = { ...post, ...saved };
-      setPosts((current) => current?.map((p) => (p.id === post.id ? updated : p)) ?? null);
+      setPosts((current) => {
+        const next = current?.map((p) => (p.id === post.id ? updated : p)) ?? null;
+        if (!next || !("pinned" in body)) return next;
+        // Mirror the website order: a newly pinned post goes to the top; an unpinned one drops below the pins.
+        const others = next.filter((p) => p.id !== post.id);
+        if (updated.pinned) return [updated, ...others];
+        const lastPin = others.reduce((last, p, index) => (p.pinned ? index : last), -1);
+        return [...others.slice(0, lastPin + 1), updated, ...others.slice(lastPin + 1)];
+      });
       setRows((current) => ({ ...current, [post.id]: { ...rowFromPost(updated), status: "saved" } }));
     } catch (err) {
       updateRow(post.id, { status: "error", message: err instanceof Error ? err.message : "Could not save" });
@@ -201,9 +211,11 @@ export default function AdminPricesPage() {
 
   const shownPosts = posts.filter((post) => !post.hidden);
   const hiddenPosts = posts.filter((post) => post.hidden);
+  const pinnedPosts = shownPosts.filter((post) => post.pinned);
   const missingPosts = shownPosts.filter((post) => !post.price);
   const filters: Record<Filter, { label: string; posts: Post[] }> = {
     all: { label: `All (${posts.length})`, posts },
+    pinned: { label: `Pinned (${pinnedPosts.length})`, posts: pinnedPosts },
     missing: { label: `No price (${missingPosts.length})`, posts: missingPosts },
     hidden: { label: `Hidden (${hiddenPosts.length})`, posts: hiddenPosts },
   };
@@ -217,7 +229,7 @@ export default function AdminPricesPage() {
             <h1 className="font-headline text-2xl sm:text-3xl text-primary">Instagram Prices</h1>
             <p className="text-sm text-muted-foreground">
               Names are suggested by AI. Edit them if needed, or clear a name and reload for a new suggestion.
-              Changes appear on the website within a minute.
+              Pinned posts show first in Latest Collection. Changes appear on the website within a minute.
             </p>
           </div>
           <div className="flex items-center gap-3">
@@ -242,7 +254,7 @@ export default function AdminPricesPage() {
 
         <YouTubeShortsPanel password={password} />
 
-        <div className="flex gap-2 text-sm">
+        <div className="flex flex-wrap gap-2 text-sm">
           {(Object.keys(filters) as Filter[]).map((option) => (
             <button
               key={option}
@@ -267,7 +279,7 @@ export default function AdminPricesPage() {
             return (
               <li
                 key={post.id}
-                className={`flex gap-3 rounded-xl border border-border p-3 ${post.hidden ? "bg-muted/60 opacity-70" : "bg-white"}`}
+                className={`flex gap-3 rounded-xl border p-3 ${post.hidden ? "border-border bg-muted/60 opacity-70" : post.pinned ? "border-primary/50 bg-white" : "border-border bg-white"}`}
               >
                 <a href={post.permalink} target="_blank" rel="noreferrer" className="shrink-0">
                   <img src={post.imageUrl} alt="" className="h-28 w-20 rounded-lg object-cover bg-muted" />
@@ -285,8 +297,26 @@ export default function AdminPricesPage() {
                   <div className="flex items-start justify-between gap-2">
                     <p className="line-clamp-1 text-xs text-muted-foreground" title={post.caption}>
                       {post.hidden && <span className="mr-1 font-bold text-red-600">HIDDEN ·</span>}
+                      {post.pinned && !post.hidden && <span className="mr-1 font-bold text-primary">PINNED ·</span>}
                       Caption: {post.caption}
                     </p>
+                    <div className="flex shrink-0 gap-1.5">
+                    {!post.hidden && (
+                      <button
+                        type="button"
+                        disabled={saving}
+                        onClick={() => save(post, { pinned: !post.pinned })}
+                        title={post.pinned ? "Remove from the top of Latest Collection" : "Show this post first in Latest Collection"}
+                        className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-semibold disabled:opacity-40 ${
+                          post.pinned
+                            ? "border-primary bg-primary text-primary-foreground"
+                            : "border-border bg-white text-muted-foreground hover:border-primary hover:text-primary"
+                        }`}
+                      >
+                        {post.pinned ? <PinOff className="h-3.5 w-3.5" /> : <Pin className="h-3.5 w-3.5" />}
+                        {post.pinned ? "Unpin" : "Pin to top"}
+                      </button>
+                    )}
                     <button
                       type="button"
                       disabled={saving}
@@ -297,6 +327,7 @@ export default function AdminPricesPage() {
                       {post.hidden ? <Eye className="h-3.5 w-3.5" /> : <EyeOff className="h-3.5 w-3.5" />}
                       {post.hidden ? "Show on website" : "Hide from website"}
                     </button>
+                    </div>
                   </div>
 
                   <label className="flex items-center gap-2">

@@ -14,6 +14,8 @@ const POSTED_KEY = "isra:youtube:posted";
 const ATTEMPTS_KEY = "isra:youtube:attempts";
 const LOG_KEY = "isra:youtube:log";
 const LAST_RUN_KEY = "isra:youtube:last-run";
+// reel id -> JSON BlockedReel: reels where the music check found a known song. They are never uploaded.
+const BLOCKED_KEY = "isra:youtube:blocked";
 const LOCK_PREFIX = "isra:youtube:lock:";
 const GLOBAL_SYNC_LOCK = "isra:youtube:sync-lock";
 
@@ -29,6 +31,7 @@ const DESCRIPTION_LIMIT = 4500;
 const CATEGORY_ID = "26";
 
 export type UploadLogEntry = { reelId: string; videoId: string; title: string; permalink: string; at: string };
+export type BlockedReel = { reelId: string; songs: string[]; permalink: string; at: string };
 export type SyncResult = {
   at: string;
   uploaded: UploadLogEntry[];
@@ -142,21 +145,61 @@ export async function disconnectYouTube() {
 }
 
 export async function getYouTubeStatus() {
-  const [token, channel, since, lastRun, log] = await Promise.all([
+  const [token, channel, since, lastRun, log, blocked] = await Promise.all([
     redis<string | null>(["GET", TOKEN_KEY]),
     redis<string | null>(["GET", CHANNEL_KEY]),
     redis<string | null>(["GET", SINCE_KEY]),
     redis<string | null>(["GET", LAST_RUN_KEY]),
     redis<string[]>(["LRANGE", LOG_KEY, "0", "9"]),
+    redis<string[]>(["HVALS", BLOCKED_KEY]),
   ]);
   return {
     configured: isYouTubeConfigured(),
+    musicCheckConfigured: Boolean(getMusicCheckToken()),
     connected: Boolean(token),
     channel: channel || "",
     since,
     lastRun: lastRun ? (JSON.parse(lastRun) as SyncResult) : null,
     recent: log.map((entry) => JSON.parse(entry) as UploadLogEntry),
+    blocked: blocked
+      .map((entry) => JSON.parse(entry) as BlockedReel)
+      .sort((a, b) => Date.parse(b.at) - Date.parse(a.at))
+      .slice(0, 10),
   };
+}
+
+// Copyright check: before anything is uploaded, the whole reel is sent to AudD (audio fingerprinting,
+// like Shazam). If any known song is heard - even a short clip or background music - the reel is
+// blocked and never posted, because YouTube's Content ID would claim or block it.
+// Instagram's music licence does not cover YouTube, so music picked in the Instagram app counts too.
+const getMusicCheckToken = () => process.env.AUDD_API_TOKEN?.trim() || "";
+
+type AudDSong = { artist?: string; title?: string };
+type AudDResponse = {
+  status: string;
+  result?: { offset?: string; songs?: AudDSong[] }[] | null;
+  error?: { error_code?: number; error_message?: string };
+};
+
+async function findCopyrightedMusic(video: Blob) {
+  const form = new FormData();
+  form.set("api_token", getMusicCheckToken());
+  form.set("file", video, "reel.mp4");
+  // The enterprise endpoint listens to the whole video in 12-second pieces (the normal one only hears a short clip).
+  const response = await fetch("https://enterprise.audd.io/", { method: "POST", body: form, cache: "no-store" });
+  const body = (await response.json().catch(() => null)) as AudDResponse | null;
+  if (!response.ok || body?.status !== "success") {
+    const reason = body?.error?.error_message || `status ${response.status}`;
+    throw new Error(`Music copyright check failed (${reason}), so the reel was not uploaded. It will be retried.`);
+  }
+
+  const songs = new Set<string>();
+  for (const chunk of body.result || []) {
+    for (const song of chunk.songs || []) {
+      songs.add([song.artist, song.title].filter(Boolean).join(" - ") || "Unknown song");
+    }
+  }
+  return [...songs];
 }
 
 // YouTube rejects "<" and ">" in titles and descriptions.
@@ -181,13 +224,20 @@ function buildMetadata(reel: InstagramReel, siteUrl: string) {
   };
 }
 
-// Resumable upload: one request with the metadata returns an upload URL, a second sends the video bytes.
-async function uploadReel(reel: InstagramReel, accessToken: string, siteUrl: string) {
+async function downloadReel(reel: InstagramReel) {
   const video = await fetch(reel.mediaUrl!, { cache: "no-store" });
   if (!video.ok) throw new Error(`Could not download the reel from Instagram: ${video.status}`);
   const contentType = video.headers.get("content-type") || "video/mp4";
-  const bytes = await video.arrayBuffer();
+  return { contentType, bytes: await video.arrayBuffer() };
+}
 
+// Resumable upload: one request with the metadata returns an upload URL, a second sends the video bytes.
+async function uploadReel(
+  reel: InstagramReel,
+  { contentType, bytes }: { contentType: string; bytes: ArrayBuffer },
+  accessToken: string,
+  siteUrl: string
+) {
   const metadata = buildMetadata(reel, siteUrl);
   const start = await fetch(
     "https://www.googleapis.com/upload/youtube/v3/videos?uploadType=resumable&part=snippet,status",
@@ -254,13 +304,18 @@ export async function syncReelsToYouTube({ siteUrl, maxUploads = 1 }: { siteUrl:
     redis<string | null>(["GET", SINCE_KEY]),
   ]);
   if (!refreshToken || !since) throw new Error("YouTube is not connected yet. Connect it in /admin.");
+  // Never upload without the copyright check: no token means nothing gets posted.
+  if (!getMusicCheckToken()) {
+    throw new Error("Music copyright check is not set up (AUDD_API_TOKEN is missing), so nothing was uploaded.");
+  }
 
-  const [reels, postedFlat, attemptsFlat] = await Promise.all([
+  const [reels, postedFlat, attemptsFlat, blockedFlat] = await Promise.all([
     getRecentReels(instagramToken),
     redis<string[]>(["HKEYS", POSTED_KEY]),
     redis<string[]>(["HGETALL", ATTEMPTS_KEY]),
+    redis<string[]>(["HKEYS", BLOCKED_KEY]),
   ]);
-  const posted = new Set(postedFlat);
+  const posted = new Set([...postedFlat, ...blockedFlat]);
   const attempts: Record<string, number> = {};
   for (let i = 0; i < attemptsFlat.length; i += 2) attempts[attemptsFlat[i]] = Number(attemptsFlat[i + 1]);
 
@@ -287,8 +342,17 @@ export async function syncReelsToYouTube({ siteUrl, maxUploads = 1 }: { siteUrl:
     if (!locked) continue;
 
     try {
+      const video = await downloadReel(reel);
+      const songs = await findCopyrightedMusic(new Blob([video.bytes], { type: video.contentType }));
+      if (songs.length) {
+        const blocked: BlockedReel = { reelId: reel.id, songs, permalink: reel.permalink, at: result.at };
+        await redis(["HSET", BLOCKED_KEY, reel.id, JSON.stringify(blocked)]);
+        result.skipped.push({ reelId: reel.id, reason: `Copyrighted music found: ${songs.join(", ")}` });
+        continue;
+      }
+
       accessToken ||= (await requestToken({ refresh_token: refreshToken, grant_type: "refresh_token" })).access_token;
-      const { videoId, title } = await uploadReel(reel, accessToken, siteUrl);
+      const { videoId, title } = await uploadReel(reel, video, accessToken, siteUrl);
       const entry: UploadLogEntry = { reelId: reel.id, videoId, title, permalink: reel.permalink, at: result.at };
 
       await Promise.all([

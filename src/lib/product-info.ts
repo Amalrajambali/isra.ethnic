@@ -6,11 +6,14 @@ import { timingSafeEqual } from "node:crypto";
 const PRICES_KEY = "isra:prices";
 const NAMES_KEY = "isra:names";
 const HIDDEN_KEY = "isra:hidden";
+// Pinned posts: post id -> pin time (ms). They go first in Latest Collection, most recently pinned first.
+const PINNED_KEY = "isra:pinned";
 
 export type ProductInfo = {
   prices: Record<string, string>;
   names: Record<string, string>;
   hidden: Set<string>;
+  pinned: Record<string, number>;
 };
 
 function getRedisConfig() {
@@ -47,12 +50,18 @@ async function setField(key: string, id: string, value: string | null) {
 }
 
 export async function getProductInfo(): Promise<ProductInfo> {
-  const [prices, names, hidden] = await Promise.all([
+  const [prices, names, hidden, pinned] = await Promise.all([
     getHash(PRICES_KEY),
     getHash(NAMES_KEY),
     redis<string[]>(["SMEMBERS", HIDDEN_KEY]),
+    getHash(PINNED_KEY),
   ]);
-  return { prices, names, hidden: new Set(hidden) };
+  return {
+    prices,
+    names,
+    hidden: new Set(hidden),
+    pinned: Object.fromEntries(Object.entries(pinned).map(([id, time]) => [id, Number(time) || 0])),
+  };
 }
 
 // The website must keep working when storage is down or not set up yet, just without prices and names.
@@ -61,7 +70,7 @@ export async function getProductInfoSafe(): Promise<ProductInfo> {
     return await getProductInfo();
   } catch (error) {
     console.error("Price storage error:", error instanceof Error ? error.message : error);
-    return { prices: {}, names: {}, hidden: new Set() };
+    return { prices: {}, names: {}, hidden: new Set(), pinned: {} };
   }
 }
 
@@ -76,6 +85,15 @@ export async function takeDailyAiQuota(limit: number) {
 export const setPrice = (id: string, price: string | null) => setField(PRICES_KEY, id, price);
 export const setName = (id: string, name: string | null) => setField(NAMES_KEY, id, name);
 export const setHidden = (id: string, hidden: boolean) => redis([hidden ? "SADD" : "SREM", HIDDEN_KEY, id]);
+export const setPinned = (id: string, pinned: boolean) => setField(PINNED_KEY, id, pinned ? String(Date.now()) : null);
+
+// Pinned posts first (most recently pinned on top), then the rest in their original (newest-first) order.
+export function pinnedFirst<T extends { id: string }>(items: T[], pinned: Record<string, number>) {
+  return items
+    .map((item, index) => ({ item, index, pin: pinned[item.id] || 0 }))
+    .sort((a, b) => b.pin - a.pin || a.index - b.index)
+    .map(({ item }) => item);
+}
 
 // AI names only fill an empty slot (HSETNX), so a name typed in /admin is never overwritten.
 export const setAiName = (id: string, name: string) => redis(["HSETNX", NAMES_KEY, id, name]);
