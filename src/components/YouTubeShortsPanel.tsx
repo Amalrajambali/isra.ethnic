@@ -11,11 +11,8 @@ type SyncResult = {
   skipped: { reelId: string; reason: string }[];
   message?: string;
 };
-type BlockedReel = { reelId: string; songs: string[]; permalink: string; at: string };
 type Status = {
   configured: boolean;
-  musicCheckConfigured: boolean;
-  blocked: BlockedReel[];
   connected: boolean;
   channel: string;
   since: string | null;
@@ -156,16 +153,6 @@ export function YouTubeShortsPanel({ password }: { password: string }) {
         </div>
       )}
 
-      {status?.connected && !status.musicCheckConfigured && (
-        <p className="rounded-lg bg-red-50 p-3 text-sm text-red-700">
-          Uploads are paused: the music copyright check is not set up. Create a free account at{" "}
-          <a href="https://dashboard.audd.io/" target="_blank" rel="noreferrer" className="underline">
-            dashboard.audd.io
-          </a>
-          , copy the API token into the hosting environment variable <code>AUDD_API_TOKEN</code>, then redeploy.
-        </p>
-      )}
-
       {status?.connected && (
         <div className="space-y-2 text-sm">
           <p>
@@ -193,21 +180,6 @@ export function YouTubeShortsPanel({ password }: { password: string }) {
                 </li>
               ))}
             </ul>
-          )}
-          {status.blocked.length > 0 && (
-            <div className="space-y-1 rounded-lg bg-amber-50 p-3">
-              <p className="font-semibold text-amber-800">Not posted: copyrighted music found</p>
-              <ul className="space-y-1">
-                {status.blocked.map((entry) => (
-                  <li key={entry.reelId} className="text-amber-900">
-                    <a href={entry.permalink} target="_blank" rel="noreferrer" className="font-semibold hover:underline">
-                      Instagram reel
-                    </a>{" "}
-                    · {entry.songs.join(", ")} · {formatTime(entry.at)}
-                  </li>
-                ))}
-              </ul>
-            </div>
           )}
         </div>
       )}
