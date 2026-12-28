@@ -31,13 +31,18 @@ New Instagram reels are uploaded to the ISRA YouTube channel as Shorts. Everythi
 - `YOUTUBE_CLIENT_ID`, `YOUTUBE_CLIENT_SECRET` from step 4
 - `CRON_SECRET` any long random string
 - `SITE_URL` your public address, e.g. `https://israethnic.com` (keeps the redirect URI stable)
+- `YOUTUBE_AUTO_PUBLISH` leave unset until Google approves the audit, then set to `true` (see *Private first* below)
 
 **3. Connect**: open /admin → **Connect YouTube** → sign in and pick the ISRA channel. Only reels posted after this moment are uploaded.
 
-**4. Schedule (free)**: `vercel.json` checks for new reels once a day at about 10:30 PM IST (17:00 UTC; Vercel's free plan may run it any time within that hour). A reel posted late at night goes up the next night. Use **Sync now** in /admin to post one right away.
+**4. Schedule (free)**: `vercel.json` checks for new reels once a day at about 10:30 PM IST (17:00 UTC; Vercel's free plan may run it any time within that hour). A reel posted late at night goes up the next night. Use **Sync now** in /admin to upload one right away.
 
-**Public videos**: until Google audits the API project, YouTube keeps uploads **private**. Apply (free) at https://support.google.com/youtube/contact/yt_api_form. Until approved, make Shorts public by hand in YouTube Studio.
+**Public videos**: until Google audits the API project, YouTube keeps uploads **private**. Apply (free) at https://support.google.com/youtube/contact/yt_api_form. Until approved, uploads are locked private and cannot be made public, even by hand.
 
 Notes: about 6 uploads a day fit in the free YouTube API allowance. Reels that use copyrighted Instagram music can't be downloaded through the API and are skipped.
 
-**Music**: reels are not checked for copyrighted music before upload. If YouTube recognises a song, it may claim or block the Short; check YouTube Studio for claims.
+**Private first**: every reel is uploaded as private. On a later run, at least 20 hours after upload, the site asks YouTube for the result. Blocked or rejected Shorts stay private and are listed in /admin with the reason. The rest are made public, at most 2 per run, but only when `YOUTUBE_AUTO_PUBLISH` is `true`.
+
+To switch on publishing after the audit is approved: add the scope `youtube.force-ssl` to the OAuth consent screen, set `YOUTUBE_AUTO_PUBLISH=true`, redeploy, then in /admin click **Disconnect** and **Connect YouTube** again to grant the new permission.
+
+**Limits of the check**: the YouTube API reports blocked and rejected videos, but not ordinary Content ID claims (the video stays up and the song's owner may earn from its ads). It also can't rule out a later copyright strike. Check YouTube Studio → Content → Restrictions for claims.

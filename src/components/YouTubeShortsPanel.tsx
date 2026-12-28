@@ -4,8 +4,10 @@ import { useEffect, useState } from "react";
 import { Loader2, RefreshCw, Youtube } from "lucide-react";
 
 type UploadLogEntry = { reelId: string; videoId: string; title: string; permalink: string; at: string };
+type ReviewEntry = UploadLogEntry & { state: "waiting" | "blocked" | "stuck"; reason?: string };
 type SyncResult = {
   at: string;
+  published?: UploadLogEntry[];
   uploaded: UploadLogEntry[];
   failed: { reelId: string; error: string }[];
   skipped: { reelId: string; reason: string }[];
@@ -17,7 +19,9 @@ type Status = {
   channel: string;
   since: string | null;
   lastRun: SyncResult | null;
-  recent: UploadLogEntry[];
+  publishEnabled: boolean;
+  recent: (UploadLogEntry & { isPublic: boolean })[];
+  review: ReviewEntry[];
   redirectUri: string;
 };
 
@@ -26,10 +30,17 @@ const formatTime = (iso: string) =>
 
 function describeRun(run: SyncResult) {
   const parts = [`${run.uploaded.length} uploaded`];
+  if (run.published?.length) parts.push(`${run.published.length} made public`);
   if (run.failed.length) parts.push(`${run.failed.length} failed`);
   if (run.skipped.length) parts.push(`${run.skipped.length} skipped`);
   return `${parts.join(", ")}. ${run.message || ""}`;
 }
+
+const REVIEW_LABELS = {
+  waiting: "Private, waiting",
+  blocked: "Blocked, kept private",
+  stuck: "Could not be made public",
+};
 
 export function YouTubeShortsPanel({ password }: { password: string }) {
   const [status, setStatus] = useState<Status | null>(null);
@@ -61,7 +72,7 @@ export function YouTubeShortsPanel({ password }: { password: string }) {
     const params = new URLSearchParams(window.location.search);
     const channel = params.get("youtube");
     const failure = params.get("youtubeError");
-    if (channel) setNotice(`Connected to "${channel}". New reels will be posted as Shorts from now on.`);
+    if (channel) setNotice(`Connected to "${channel}". New reels will be uploaded as private Shorts from now on.`);
     if (failure) setError(failure);
     if (channel || failure) window.history.replaceState(null, "", "/admin");
     refresh();
@@ -159,6 +170,11 @@ export function YouTubeShortsPanel({ password }: { password: string }) {
             Posting to <strong>{status.channel || "your channel"}</strong>
             {status.since && <> · reels posted after {formatTime(status.since)}</>}
           </p>
+          <p className="text-muted-foreground">
+            {status.publishEnabled
+              ? "New Shorts upload as private. About a day later they go public, unless YouTube has blocked them."
+              : "New Shorts upload as private and stay private. Making them public automatically is switched off."}
+          </p>
           {status.lastRun && (
             <p className="text-muted-foreground">
               Last check {formatTime(status.lastRun.at)}: {describeRun(status.lastRun)}
@@ -176,10 +192,34 @@ export function YouTubeShortsPanel({ password }: { password: string }) {
                   >
                     {entry.title}
                   </a>{" "}
-                  <span className="text-muted-foreground">· {formatTime(entry.at)}</span>
+                  <span className="text-muted-foreground">
+                    · {formatTime(entry.at)}
+                    {entry.isPublic && " · Public"}
+                  </span>
                 </li>
               ))}
             </ul>
+          )}
+          {status.review.length > 0 && (
+            <div className="space-y-1 rounded-lg bg-amber-50 p-3 text-amber-900">
+              <p className="font-semibold">Not public yet</p>
+              <ul className="space-y-1">
+                {status.review.map((entry) => (
+                  <li key={entry.videoId}>
+                    <a
+                      href={`https://studio.youtube.com/video/${entry.videoId}/edit`}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="font-semibold hover:underline"
+                    >
+                      {entry.title}
+                    </a>{" "}
+                    · {REVIEW_LABELS[entry.state]}
+                    {entry.reason && `: ${entry.reason}`}
+                  </li>
+                ))}
+              </ul>
+            </div>
           )}
         </div>
       )}
